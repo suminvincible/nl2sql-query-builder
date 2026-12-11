@@ -1,0 +1,101 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: query-builder
+
+  # MySQL - Primary business database
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/querydb?allowMultiQueries=false
+    username: ${MYSQL_READER_USERNAME}
+    password: ${MYSQL_READER_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  # MongoDB - Schema metadata storage
+  mongodb:
+    uri: mongodb://localhost:27017/nl2sql_metadata
+    database: nl2sql_metadata
+
+  # Disable automatic PGVector configuration
+  # We are using our custom VectorStoreConfig
+  autoconfigure:
+    exclude:
+      - org.springframework.ai.vectorstore.pgvector.autoconfigure.PgVectorStoreAutoConfiguration
+
+  # Spring AI and Ollama configuration
+  ai:
+    ollama:
+      base-url: http://localhost:11434
+
+      chat:
+        options:
+          model: qwen2.5-coder:7b
+          temperature: 0.1
+
+      embedding:
+        options:
+          model: nomic-embed-text
+
+# Custom application configurations
+app:
+
+  confidence:
+    weights:
+      retrieval: 0.25
+      table-grounding: 0.20
+      structural-validation: 0.30
+      semantic-validation: 0.15
+      retry-efficiency: 0.10
+
+    thresholds:
+      high: 80
+      medium: 60
+
+  # Chapter 2 - Metadata extraction and ingestion
+  metadata:
+    database-name: querydb
+    batch-size: 100
+
+  # Chapter 3 - PostgreSQL PGVector
+  vector:
+    url: jdbc:postgresql://127.0.0.1:5432/vectordb
+    username: ${POSTGRES_READER_USERNAME}
+    password: ${POSTGRES_READER_PASSWORD}
+    dimensions: 768
+
+  # Chapter 3 - RAG configuration
+  rag:
+    top-k: 5
+    similarity-threshold: 0.0
+
+  # Chapter 4 - SQL generation
+  query:
+    max-context-tables: 10
+
+  # Chapter 5 - SQL validation and security guardrails
+  guardrail:
+    enabled: true
+    max-retries: 2
+    max-sql-length: 10000
+    database-validation: true
+    query-timeout-seconds: 5
+
+    # Read-only MySQL connection for SQL validation
+    datasource:
+      url: jdbc:mysql://127.0.0.1:3306/querydb
+      username: ${NL2SQL_READER_USERNAME}
+      password: ${NL2SQL_READER_PASSWORD}
+
+    # Chapter 5 Part 2 - Semantic guardrails
+    semantic:
+      enabled: false
+      intent-validation-enabled: false
+      business-concept-validation-enabled: true
+
+# Application logging
+logging:
+  level:
+    root: INFO
+    com.query_builder: DEBUG
+    org.springframework.ai: INFO

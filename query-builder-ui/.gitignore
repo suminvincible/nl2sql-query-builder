@@ -1,0 +1,54 @@
+
+# Java and Maven
+target/
+*.class
+*.jar
+*.war
+*.log
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# VS Code
+.vscode/
+
+# React and Node.js
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+application-local.yml
+application-local.yaml
+application-secrets.yml
+application-secrets.yaml
+
+# Database files and backups
+*.db
+*.sqlite
+*.dump
+*.bak
+
+# Local Docker data
+mysql-data/
+postgres-data/
+mongo-data/
+mongodb-data/
+ollama-data/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.swp

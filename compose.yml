@@ -1,0 +1,65 @@
+services:
+
+  mysql:
+    image: mysql:8.4
+    container_name: nl2sql-mysql
+
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: querydb
+
+    ports:
+      - "3306:3306"
+
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: nl2sql-postgres
+
+    environment:
+      POSTGRES_DB: vectordb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+
+    ports:
+      - "5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+
+  mongodb:
+    image: mongo:8
+    container_name: nl2sql-mongodb
+
+    ports:
+      - "27017:27017"
+
+    volumes:
+      - mongo_data:/data/db
+
+
+  ollama:
+    image: ollama/ollama
+    container_name: nl2sql-ollama
+
+    ports:
+      - "11434:11434"
+
+    volumes:
+      - ollama_data:/root/.ollama
+
+
+
+volumes:
+
+  mysql_data:
+
+  postgres_data:
+
+  mongo_data:
+
+  ollama_data:
