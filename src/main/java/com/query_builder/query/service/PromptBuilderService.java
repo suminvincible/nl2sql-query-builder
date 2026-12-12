@@ -7,6 +7,9 @@ import java.util.List;
 
 @Service
 public class PromptBuilderService {
+    private final com.query_builder.enrichment.service.BusinessRuleService rules;
+    public PromptBuilderService(com.query_builder.enrichment.service.BusinessRuleService rules) { this.rules = rules; }
+
 
     public String buildSystemPrompt() {
 
@@ -18,10 +21,6 @@ public class PromptBuilderService {
                 Return each requested entity once when appropriate; EXISTS or
                 DISTINCT may prevent duplicate entities. Use LEFT JOIN when
                 unmatched entities are requested. Subqueries are allowed.
-                Recently means last 30 days unless explicitly specified otherwise.
-                Past week means 7 days; last week means previous calendar week.
-                Last month means previous calendar month; this month means current
-                calendar month. Explain any assumed duration.
                 Reject destructive, unauthorized or materially ambiguous requests.
                 Never generate DDL, DML, multiple statements, comments, locks,
                 unsafe functions, file operations or system database access.
@@ -31,7 +30,7 @@ public class PromptBuilderService {
                 Include SQL, concise explanation and all referenced physical tables.
                 If essential information is missing or the request is unsafe,
                 set answerable false, empty SQL and empty selectedTables.
-                """;
+                """ + "\n" + rules.temporalRules();
     }
 
     public String buildSchemaContext(

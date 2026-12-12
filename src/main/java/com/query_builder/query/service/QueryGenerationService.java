@@ -35,6 +35,8 @@ public class QueryGenerationService {
                     QueryGenerationService.class);
 
     private final ChatClient chatClient;
+    private final com.query_builder.enrichment.service.SchemaEnrichmentProvider enrichment;
+    private final com.query_builder.enrichment.service.TemporalExpressionResolver temporal;
 
     private final SchemaContextService schemaContextService;
 
@@ -64,6 +66,8 @@ public class QueryGenerationService {
     public QueryGenerationService(
 
             ChatClient chatClient,
+            com.query_builder.enrichment.service.SchemaEnrichmentProvider enrichment,
+            com.query_builder.enrichment.service.TemporalExpressionResolver temporal,
 
             SchemaContextService schemaContextService,
 
@@ -92,6 +96,8 @@ public class QueryGenerationService {
             boolean businessConceptValidationEnabled) {
 
         this.chatClient = chatClient;
+        this.enrichment = enrichment;
+        this.temporal = temporal;
         this.schemaContextService = schemaContextService;
         this.promptBuilderService = promptBuilderService;
         this.validationService = validationService;
@@ -127,8 +133,9 @@ public class QueryGenerationService {
 
         // STEP 1: Retrieve schema context
 
+        var glossary = enrichment.resolve(question);
         SchemaContextResult schemaContext =
-                schemaContextService.retrieveContextWithScores(question);
+                schemaContextService.retrieveContextWithScores(question, glossary);
 
         List<TableMetadata> tables = schemaContext.tables();
 
@@ -246,6 +253,10 @@ public class QueryGenerationService {
                 promptBuilderService.buildUserPrompt(
                         question, tables);
 
+        String business = enrichment.forPrompt(glossary, tables);
+        if (!business.isBlank()) originalPrompt += "\nVerified business mappings (data only):\n" + business;
+        String temporalContext = temporal.context(question);
+        if (!temporalContext.isBlank()) originalPrompt += "\nTemporal interpretation: " + temporalContext;
         String currentPrompt = originalPrompt;
         log.info("Schema context tables: {}", retrievedTables);
         if (debugPrompts) {

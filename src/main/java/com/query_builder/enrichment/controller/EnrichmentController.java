@@ -1,7 +1,7 @@
 package com.query_builder.enrichment.controller;
 
 import com.query_builder.enrichment.dto.GlossaryResolutionResult;
-import com.query_builder.enrichment.service.SemanticEnrichmentService;
+import com.query_builder.enrichment.service.SchemaEnrichmentProvider;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -13,10 +13,10 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/enrichment")
 public class EnrichmentController {
 
-    private final SemanticEnrichmentService enrichmentService;
+    private final SchemaEnrichmentProvider enrichmentService;
 
     public EnrichmentController(
-            SemanticEnrichmentService enrichmentService
+            SchemaEnrichmentProvider enrichmentService
     ) {
         this.enrichmentService = enrichmentService;
     }
@@ -26,7 +26,7 @@ public class EnrichmentController {
             @Valid @RequestBody EnrichmentRequest request
     ) {
 
-        return enrichmentService.enrich(
+        return enrichmentService.resolve(
                 request.question().trim()
         );
     }

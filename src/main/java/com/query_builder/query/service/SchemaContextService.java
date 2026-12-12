@@ -18,6 +18,7 @@ import java.util.stream.Collectors;
 @Service
 public class SchemaContextService {
     private final SchemaRetrievalService retrievalService;
+    private final com.query_builder.enrichment.service.SchemaEnrichmentProvider enrichment;
     private final TableMetadataRepository repository;
     private final MongoTemplate mongo;
     private final int maxTables;
@@ -27,11 +28,13 @@ public class SchemaContextService {
 
     public SchemaContextService(SchemaRetrievalService retrievalService,
                                 TableMetadataRepository repository, MongoTemplate mongo,
+                                com.query_builder.enrichment.service.SchemaEnrichmentProvider enrichment,
                                 @Value("${app.query.max-context-tables:8}") int maxTables,
                                 @Value("${app.metadata.database-name:querydb}") String database) {
         this.retrievalService = retrievalService;
         this.repository = repository;
         this.mongo = mongo;
+        this.enrichment = enrichment;
         this.maxTables = Math.max(1, Math.min(maxTables, 20));
         this.database = database;
     }
@@ -66,12 +69,20 @@ public class SchemaContextService {
     }
 
     public SchemaContextResult retrieveContextWithScores(String question) {
+        return retrieveContextWithScores(question, enrichment.resolve(question));
+    }
+
+    public SchemaContextResult retrieveContextWithScores(String question, com.query_builder.enrichment.dto.GlossaryResolutionResult glossary) {
         Set<String> terms = words(question);
+        Set<String> mapped = new HashSet<>(glossary.mappedTables());
         Map<String,TableMetadata> pool = new LinkedHashMap<>();
         Map<String,Double> vectorScores = new HashMap<>();
         Map<String,Double> rank = new HashMap<>();
+        for (String name : glossary.mappedTables()) {
+            repository.findById("mysql:"+database+":"+name).filter(this::allowed).ifPresent(t -> pool.put(t.getId(),t));
+        }
         int i = 0;
-        for (Document d : retrievalService.retrieveRelevantSchemas(question)) {
+        for (Document d : retrievalService.retrieveRelevantSchemas(glossary.enrichedQuestion())) {
             Object id = d.getMetadata().get("sourceId");
             if (id == null) continue;
             final double r = 1.0 / (10 + ++i);
@@ -98,6 +109,7 @@ public class SchemaContextService {
         }
         Comparator<TableMetadata> order = Comparator.<TableMetadata>comparingDouble(t -> {
             double score = rank.getOrDefault(t.getId(),0.0);
+            if (mapped.contains(t.getTableName())) score += 2.0;
             Set<String> name = words(t.getTableName());
             score += 0.35 * overlap(terms,name) / Math.max(1,name.size());
             if (!name.isEmpty() && terms.containsAll(name)) score += 0.5;
@@ -110,6 +122,7 @@ public class SchemaContextService {
         }).reversed().thenComparing(TableMetadata::getId);
         List<TableMetadata> ranked = pool.values().stream().sorted(order).toList();
         Map<String,TableMetadata> selected = new LinkedHashMap<>();
+        for (TableMetadata t : ranked) if (mapped.contains(t.getTableName())) add(selected,t);
         // Reserve space for direct join relationships before adding weaker candidates.
         int seeds = Math.min(3, Math.max(1,maxTables/2));
         for (TableMetadata t : ranked.stream().limit(seeds).toList()) add(selected,t);

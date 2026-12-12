@@ -39,6 +39,8 @@ spring:
 
 # Custom application configurations
 app:
+  enrichment:
+    recent-days: 30
 
   confidence:
     weights:
