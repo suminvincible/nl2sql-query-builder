@@ -50,6 +50,9 @@ public class QueryGenerationService {
 
     private final SemanticSqlValidator semanticValidator;
 
+    @Value("${app.query.debug-prompts:false}")
+    private boolean debugPrompts;
+
     private final int maxRetries;
 
     private final boolean semanticEnabled;
@@ -244,6 +247,11 @@ public class QueryGenerationService {
                         question, tables);
 
         String currentPrompt = originalPrompt;
+        log.info("Schema context tables: {}", retrievedTables);
+        if (debugPrompts) {
+            log.info("SQL system prompt: {}", systemPrompt);
+            log.info("SQL user prompt: {}", originalPrompt);
+        }
 
         List<String> validationErrors = List.of();
 
@@ -272,9 +280,10 @@ public class QueryGenerationService {
 
             try {
 
+                final String attemptPrompt = currentPrompt;
                 generatedQuery = chatClient.prompt()
-                        .system(systemPrompt)
-                        .user(currentPrompt)
+                        .system(spec -> spec.text("{payload}").param("payload", systemPrompt))
+                        .user(spec -> spec.text("{payload}").param("payload", attemptPrompt))
                         .call()
                         .entity(GeneratedQuery.class);
 
