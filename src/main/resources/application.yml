@@ -8,8 +8,8 @@ spring:
   # MySQL - Primary business database
   datasource:
     url: jdbc:mysql://127.0.0.1:3306/querydb?allowMultiQueries=false
-    username: ${MYSQL_READER_USERNAME}
-    password: ${MYSQL_READER_PASSWORD}
+    username: root
+    password:
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   # MongoDB - Schema metadata storage
@@ -31,7 +31,7 @@ spring:
       chat:
         options:
           model: qwen2.5-coder:7b
-          temperature: 0.1
+          temperature: 0.0
 
       embedding:
         options:
@@ -39,14 +39,16 @@ spring:
 
 # Custom application configurations
 app:
+  enrichment:
+    recent-days: 30
 
   confidence:
     weights:
-      retrieval: 0.25
-      table-grounding: 0.20
+      retrieval: 0.30
+      table-grounding: 0.30
       structural-validation: 0.30
-      semantic-validation: 0.15
-      retry-efficiency: 0.10
+      semantic-validation: 0.01
+      retry-efficiency: 0.09
 
     thresholds:
       high: 80
@@ -60,18 +62,19 @@ app:
   # Chapter 3 - PostgreSQL PGVector
   vector:
     url: jdbc:postgresql://127.0.0.1:5432/vectordb
-    username: ${POSTGRES_READER_USERNAME}
-    password: ${POSTGRES_READER_PASSWORD}
+    username: postgres
+    password:
     dimensions: 768
 
   # Chapter 3 - RAG configuration
   rag:
-    top-k: 5
+    top-k: 10
     similarity-threshold: 0.0
 
   # Chapter 4 - SQL generation
   query:
-    max-context-tables: 10
+    max-context-tables: 6
+    debug-prompts: true
 
   # Chapter 5 - SQL validation and security guardrails
   guardrail:
@@ -84,8 +87,8 @@ app:
     # Read-only MySQL connection for SQL validation
     datasource:
       url: jdbc:mysql://127.0.0.1:3306/querydb
-      username: ${NL2SQL_READER_USERNAME}
-      password: ${NL2SQL_READER_PASSWORD}
+      username: nl2sql_reader
+      password:
 
     # Chapter 5 Part 2 - Semantic guardrails
     semantic:

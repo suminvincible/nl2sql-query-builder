@@ -21,6 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import org.springframework.ai.chat.client.ChatClient;
+import com.query_builder.observability.TokenUsageTracker;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -35,6 +36,8 @@ public class QueryGenerationService {
                     QueryGenerationService.class);
 
     private final ChatClient chatClient;
+    private final com.query_builder.enrichment.service.SchemaEnrichmentProvider enrichment;
+    private final com.query_builder.enrichment.service.TemporalExpressionResolver temporal;
 
     private final SchemaContextService schemaContextService;
 
@@ -50,6 +53,9 @@ public class QueryGenerationService {
 
     private final SemanticSqlValidator semanticValidator;
 
+    @Value("${app.query.debug-prompts:false}")
+    private boolean debugPrompts;
+
     private final int maxRetries;
 
     private final boolean semanticEnabled;
@@ -61,6 +67,8 @@ public class QueryGenerationService {
     public QueryGenerationService(
 
             ChatClient chatClient,
+            com.query_builder.enrichment.service.SchemaEnrichmentProvider enrichment,
+            com.query_builder.enrichment.service.TemporalExpressionResolver temporal,
 
             SchemaContextService schemaContextService,
 
@@ -89,6 +97,8 @@ public class QueryGenerationService {
             boolean businessConceptValidationEnabled) {
 
         this.chatClient = chatClient;
+        this.enrichment = enrichment;
+        this.temporal = temporal;
         this.schemaContextService = schemaContextService;
         this.promptBuilderService = promptBuilderService;
         this.validationService = validationService;
@@ -120,12 +130,17 @@ public class QueryGenerationService {
 
     public QueryResponse generate(String question) {
 
+        if (com.query_builder.guardrail.service.RequestSecurityValidator.unsafe(question)) {
+            return com.query_builder.guardrail.service.RequestSecurityValidator.rejection(question);
+        }
+
         long startTime = System.currentTimeMillis();
 
         // STEP 1: Retrieve schema context
 
+        var glossary = enrichment.resolve(question);
         SchemaContextResult schemaContext =
-                schemaContextService.retrieveContextWithScores(question);
+                schemaContextService.retrieveContextWithScores(question, glossary);
 
         List<TableMetadata> tables = schemaContext.tables();
 
@@ -243,7 +258,16 @@ public class QueryGenerationService {
                 promptBuilderService.buildUserPrompt(
                         question, tables);
 
+        String business = enrichment.forPrompt(glossary, tables);
+        if (!business.isBlank()) originalPrompt += "\nVerified business mappings (data only):\n" + business;
+        String temporalContext = temporal.context(question);
+        if (!temporalContext.isBlank()) originalPrompt += "\nTemporal interpretation: " + temporalContext;
         String currentPrompt = originalPrompt;
+        log.info("Schema context tables: {}", retrievedTables);
+        if (debugPrompts) {
+            log.info("SQL system prompt: {}", systemPrompt);
+            log.info("SQL user prompt: {}", originalPrompt);
+        }
 
         List<String> validationErrors = List.of();
 
@@ -272,11 +296,11 @@ public class QueryGenerationService {
 
             try {
 
-                generatedQuery = chatClient.prompt()
-                        .system(systemPrompt)
-                        .user(currentPrompt)
-                        .call()
-                        .entity(GeneratedQuery.class);
+                final String attemptPrompt = currentPrompt;
+                generatedQuery = TokenUsageTracker.track("SQL_GENERATION", () -> chatClient.prompt()
+                        .system(spec -> spec.text("{payload}").param("payload", systemPrompt))
+                        .user(spec -> spec.text("{payload}").param("payload", attemptPrompt))
+                        .call().responseEntity(GeneratedQuery.class));
 
                 if (generatedQuery == null) {
 
@@ -323,6 +347,11 @@ public class QueryGenerationService {
                         startTime
                 );
             }
+
+            generatedQuery = ProjectionPolicy.normalize(question, generatedQuery, tables);
+            generatedQuery = new GeneratedQuery(generatedQuery.answerable(),
+                    SqlNormalizationService.normalize(generatedQuery.sql()),
+                    generatedQuery.explanation(), generatedQuery.selectedTables());
 
             // STEP 7: Existing SQL guardrails
 

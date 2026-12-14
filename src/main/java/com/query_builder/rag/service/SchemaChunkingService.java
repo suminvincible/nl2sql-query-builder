@@ -13,6 +13,9 @@ import java.util.UUID;
 
 @Service
 public class SchemaChunkingService {
+    private final com.query_builder.enrichment.service.SchemaEnrichmentProvider enrichment;
+    public SchemaChunkingService(com.query_builder.enrichment.service.SchemaEnrichmentProvider enrichment) { this.enrichment = enrichment; }
+
 
     public Document createDocument(TableMetadata table) {
 
@@ -90,6 +93,9 @@ public class SchemaChunkingService {
                             : "")
                     .append("\n");
         }
+
+        String business = enrichment.forTable(table);
+        if (!business.isBlank()) content.append("\nBusiness glossary:\n").append(business);
 
         String documentId = UUID.nameUUIDFromBytes(
                 table.getId()

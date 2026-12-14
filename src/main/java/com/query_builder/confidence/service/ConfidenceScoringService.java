@@ -26,16 +26,16 @@ public class ConfidenceScoringService {
 
     public ConfidenceScoringService(
 
-            @Value("${app.confidence.weights.retrieval:0.25}")
+            @Value("${app.confidence.weights.retrieval:0.30}")
             double retrievalWeight,
 
-            @Value("${app.confidence.weights.table-grounding:0.20}")
+            @Value("${app.confidence.weights.table-grounding:0.25}")
             double tableGroundingWeight,
 
-            @Value("${app.confidence.weights.structural-validation:0.30}")
+            @Value("${app.confidence.weights.structural-validation:0.34}")
             double structuralWeight,
 
-            @Value("${app.confidence.weights.semantic-validation:0.15}")
+            @Value("${app.confidence.weights.semantic-validation:0.01}")
             double semanticWeight,
 
             @Value("${app.confidence.weights.retry-efficiency:0.10}")

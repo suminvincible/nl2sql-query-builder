@@ -148,6 +148,9 @@ public class SqlInjectionGuard {
             }
 
             if (!(statements.getFirst() instanceof Select)) {
+                return List.of("Only read-only SELECT queries are permitted.");
+            }
+            {
                 Statement statement = statements.getFirst();
 
                 TablesNamesFinder functionVisitor =
@@ -173,9 +176,7 @@ public class SqlInjectionGuard {
                         };
 
                 functionVisitor.getTableList(statement);
-                return List.of(
-                        "Only read-only SELECT queries are permitted."
-                );
+
             }
 
         } catch (Exception e) {

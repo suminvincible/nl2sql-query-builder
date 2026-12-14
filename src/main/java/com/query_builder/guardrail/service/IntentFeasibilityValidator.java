@@ -5,6 +5,7 @@ import com.query_builder.metadata.entity.TableMetadata;
 import com.query_builder.query.service.PromptBuilderService;
 
 import org.springframework.ai.chat.client.ChatClient;
+import com.query_builder.observability.TokenUsageTracker;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -80,11 +81,10 @@ public class IntentFeasibilityValidator {
                 is answerable using this schema.
                 """.formatted(schema, question);
 
-        IntentValidationResult result = chatClient.prompt()
+        IntentValidationResult result = TokenUsageTracker.track("INTENT_VALIDATION", () -> chatClient.prompt()
                 .system(systemPrompt)
                 .user(userPrompt)
-                .call()
-                .entity(IntentValidationResult.class);
+                .call().responseEntity(IntentValidationResult.class));
 
         if (result == null
                 || result.answerable() == null

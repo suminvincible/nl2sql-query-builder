@@ -1,0 +1,1 @@
+Merge into project root. Set existing app.guardrail.semantic.enabled to true in application.yml. Keep intent-validation-enabled false. Run .\mvnw.cmd clean compile and .\mvnw.cmd "-Dtest=SemanticSqlValidatorTest" test. Existing security patch and API unchanged. LLM reviewer is probabilistic; live tests required.
