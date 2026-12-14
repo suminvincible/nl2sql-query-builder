@@ -1,0 +1,1 @@
+Apply after QueryAI v2 patch. Extract at project root. Replaces App.jsx, index.css, QuerySearchBar.jsx only. No backend changes. Build and test locally. Clarification still requires full restatement under existing backend contract.

@@ -9,7 +9,7 @@ spring:
   datasource:
     url: jdbc:mysql://127.0.0.1:3306/querydb?allowMultiQueries=false
     username: root
-    password: root
+    password:
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   # MongoDB - Schema metadata storage
@@ -44,11 +44,11 @@ app:
 
   confidence:
     weights:
-      retrieval: 0.25
-      table-grounding: 0.20
+      retrieval: 0.30
+      table-grounding: 0.30
       structural-validation: 0.30
-      semantic-validation: 0.15
-      retry-efficiency: 0.10
+      semantic-validation: 0.01
+      retry-efficiency: 0.09
 
     thresholds:
       high: 80
@@ -63,12 +63,12 @@ app:
   vector:
     url: jdbc:postgresql://127.0.0.1:5432/vectordb
     username: postgres
-    password: postgres
+    password:
     dimensions: 768
 
   # Chapter 3 - RAG configuration
   rag:
-    top-k: 15
+    top-k: 10
     similarity-threshold: 0.0
 
   # Chapter 4 - SQL generation
@@ -88,7 +88,7 @@ app:
     datasource:
       url: jdbc:mysql://127.0.0.1:3306/querydb
       username: nl2sql_reader
-      password: ${NL2SQL_READER_PASSWORD:reader_demo_123}
+      password:
 
     # Chapter 5 Part 2 - Semantic guardrails
     semantic:

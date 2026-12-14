@@ -22,6 +22,9 @@ public class ConversationContext {
 
     private List<String> selectedTables;
 
+    private String pendingQuestion;
+    private String pendingClarification;
+
     private Instant createdAt;
 
     private Instant updatedAt;

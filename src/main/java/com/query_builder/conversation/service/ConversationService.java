@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.query_builder.guardrail.service.RequestSecurityValidator;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -68,48 +69,93 @@ public class ConversationService {
 
         String originalQuestion = request.question().trim();
 
+        if (RequestSecurityValidator.unsafe(originalQuestion)) {
+            return new ConversationResponse(conversationId, originalQuestion, originalQuestion,
+                    false, null, RequestSecurityValidator.rejection(originalQuestion));
+        }
+
+        boolean hadPending = context.getPendingQuestion() != null;
+        boolean independent = QueryRewriterService.isStandaloneRequest(originalQuestion);
+        String pending = hadPending && !independent ? context.getPendingQuestion() : null;
+        if (hadPending && independent) {
+            context.setPendingQuestion(null);
+            context.setPendingClarification(null);
+            context.setUpdatedAt(Instant.now());
+            repository.save(context);
+        }
+
         RewriteResult rewrite;
-
         try {
-
-            rewrite = rewriterService.rewrite(
-                    originalQuestion,
-                    context.getRewrittenQuestion() == null
-                            ? null
-                            : context
-            );
-
+            if (pending != null) {
+                if (ClarificationPolicy.rankingClarification(pending) != null && originalQuestion.matches("(?is)^(?:by|based on|ranked by|according to)\\s+.+")) {
+                    rewrite = new RewriteResult(true, false, ClarificationPolicy.combine(pending, originalQuestion), "");
+                } else {
+                    rewrite = rewriterService.rewrite(originalQuestion, context);
+                    if (!Boolean.TRUE.equals(rewrite.followUp()) && !Boolean.TRUE.equals(rewrite.clarificationRequired())) {
+                        rewrite = new RewriteResult(true, true, pending, "Please restate your complete question.");
+                    }
+                }
+            } else if (independent) {
+                rewrite = new RewriteResult(false, false, originalQuestion, "");
+            } else {
+                rewrite = rewriterService.rewrite(originalQuestion,
+                        context.getRewrittenQuestion() == null ? null : context);
+            }
         } catch (Exception exception) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_GATEWAY,
-                    "Unable to understand the follow-up question",
-                    exception
-            );
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "Unable to understand the follow-up question", exception);
         }
 
-        if (Boolean.TRUE.equals(
-                rewrite.clarificationRequired())) {
-
-            return new ConversationResponse(
-                    conversationId,
-                    originalQuestion,
-                    null,
-                    Boolean.TRUE.equals(rewrite.followUp()),
-                    rewrite.clarification(),
-                    null
-            );
+        if (!independent && pending == null && context.getRewrittenQuestion() != null
+                && ConversationRouting.isExplicitFollowUp(originalQuestion)
+                && !Boolean.TRUE.equals(rewrite.clarificationRequired())
+                && !Boolean.TRUE.equals(rewrite.followUp())) {
+            rewrite = new RewriteResult(true, true, originalQuestion, "Please restate the follow-up with its intended entity and filters.");
         }
-
-        String standaloneQuestion =
-                Boolean.TRUE.equals(rewrite.followUp())
-                        ? rewrite.standaloneQuestion()
-                        : originalQuestion;
+        String standaloneQuestion = !independent && Boolean.TRUE.equals(rewrite.followUp())
+                ? rewrite.standaloneQuestion() : originalQuestion;
+        if (standaloneQuestion != null && RequestSecurityValidator.unsafe(standaloneQuestion)) {
+            return new ConversationResponse(conversationId, originalQuestion, originalQuestion,
+                    false, null, RequestSecurityValidator.rejection(originalQuestion));
+        }
+        String clarification = Boolean.TRUE.equals(rewrite.clarificationRequired()) && !independent
+                ? rewrite.clarification() : ClarificationPolicy.rankingClarification(standaloneQuestion);
+        if (clarification != null && !clarification.isBlank()) {
+            if (pending != null) {
+                context.setPendingQuestion(null);
+                context.setPendingClarification(null);
+                context.setUpdatedAt(Instant.now());
+                repository.save(context);
+                return new ConversationResponse(conversationId, originalQuestion, null, true,
+                        "Please restate your complete question including the missing detail.", null);
+            }
+            context.setPendingQuestion(standaloneQuestion == null || standaloneQuestion.isBlank()
+                    ? originalQuestion : standaloneQuestion);
+            context.setPendingClarification(clarification);
+            context.setUpdatedAt(Instant.now());
+            repository.save(context);
+            return new ConversationResponse(conversationId, originalQuestion, null,
+                    Boolean.TRUE.equals(rewrite.followUp()), clarification, null);
+        }
+        if (standaloneQuestion == null || standaloneQuestion.isBlank() || standaloneQuestion.length() > 2000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please restate the complete question (maximum 2000 characters)");
+        }
+        standaloneQuestion = ClarificationPolicy.applyRankingDefault(standaloneQuestion);
+        if (standaloneQuestion.length() > 2000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please shorten the complete question");
+        }
 
         QueryResponse result =
                 queryGenerationService.generate(
                         standaloneQuestion
                 );
+
+        if (pending != null) {
+            context.setPendingQuestion(null);
+            context.setPendingClarification(null);
+            context.setUpdatedAt(Instant.now());
+            repository.save(context);
+        }
 
         // Only successful and validated queries
         // should become future conversation context.

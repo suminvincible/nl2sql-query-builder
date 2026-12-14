@@ -20,11 +20,14 @@ public class QueryController {
         this.queryGenerationService = queryGenerationService;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.query_builder.execution.ExecutionRegistry executionRegistry;
+
     @PostMapping("/generate")
     public QueryResponse generate(
             @Valid @RequestBody QueryRequest request) {
 
-        return queryGenerationService.generate(
-                request.question());
+        var result = queryGenerationService.generate(request.question());
+        return result.withExecutionId(executionRegistry.issue(result));
     }
 }

@@ -21,6 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import org.springframework.ai.chat.client.ChatClient;
+import com.query_builder.observability.TokenUsageTracker;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -128,6 +129,10 @@ public class QueryGenerationService {
     }
 
     public QueryResponse generate(String question) {
+
+        if (com.query_builder.guardrail.service.RequestSecurityValidator.unsafe(question)) {
+            return com.query_builder.guardrail.service.RequestSecurityValidator.rejection(question);
+        }
 
         long startTime = System.currentTimeMillis();
 
@@ -292,11 +297,10 @@ public class QueryGenerationService {
             try {
 
                 final String attemptPrompt = currentPrompt;
-                generatedQuery = chatClient.prompt()
+                generatedQuery = TokenUsageTracker.track("SQL_GENERATION", () -> chatClient.prompt()
                         .system(spec -> spec.text("{payload}").param("payload", systemPrompt))
                         .user(spec -> spec.text("{payload}").param("payload", attemptPrompt))
-                        .call()
-                        .entity(GeneratedQuery.class);
+                        .call().responseEntity(GeneratedQuery.class));
 
                 if (generatedQuery == null) {
 
@@ -343,6 +347,11 @@ public class QueryGenerationService {
                         startTime
                 );
             }
+
+            generatedQuery = ProjectionPolicy.normalize(question, generatedQuery, tables);
+            generatedQuery = new GeneratedQuery(generatedQuery.answerable(),
+                    SqlNormalizationService.normalize(generatedQuery.sql()),
+                    generatedQuery.explanation(), generatedQuery.selectedTables());
 
             // STEP 7: Existing SQL guardrails
 

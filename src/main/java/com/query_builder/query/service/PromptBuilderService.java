@@ -18,7 +18,15 @@ public class PromptBuilderService {
                 The supplied schema is authoritative. Inspect its columns and
                 foreign keys, and ignore unrelated tables. Join related tables
                 when needed. Never invent columns or substitute unrelated facts.
-                Return each requested entity once when appropriate; EXISTS or
+                Projection policy: for a request to list or show all records of an entity,
+                select every physical column of that entity explicitly in schema order.
+                Do not use SELECT * or select only its name. For a request specifying
+                fields, return only those fields. For counts and aggregates return the
+                requested measures and grouping keys. Do not add unrelated joined fields.
+                Use uppercase SQL keywords and omit unnecessary identifier backticks.
+                Use unqualified table names for the current database when unambiguous.
+                Preserve necessary identifier quoting and string literals.
+                COUNT(*) is allowed. Return each requested entity once when appropriate; EXISTS or
                 DISTINCT may prevent duplicate entities. Use LEFT JOIN when
                 unmatched entities are requested. Subqueries are allowed.
                 Reject destructive, unauthorized or materially ambiguous requests.
